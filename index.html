@@ -3,18 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OilExport-Hysteresis DSS — ECON408 Assignment 4.2</title>
+  <title>ตัวช่วยดูข่าวกระทบการส่งออกน้ำมัน</title>
   <style>
     :root {
       --bg: #0b1020;
       --panel: #131b33;
       --panel-2: #182240;
       --text: #e6ecf8;
-      --muted: #9fb0d0;
+      --muted: #a6b7d6;
       --accent: #38bdf8;
       --warn: #f59e0b;
       --danger: #ef4444;
-      --ok: #10b981;
       --border: rgba(255,255,255,0.12);
     }
     * { box-sizing: border-box; }
@@ -23,7 +22,7 @@
       font-family: system-ui, -apple-system, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.65;
     }
     .wrap { max-width: 1080px; margin: 0 auto; padding: 20px; }
     .banner {
@@ -35,8 +34,8 @@
       margin-bottom: 18px;
       font-size: 14px;
     }
-    h1 { margin: 0 0 6px; font-size: 24px; }
-    .sub { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    .sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
     .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
     .card {
       background: var(--panel);
@@ -44,8 +43,9 @@
       border-radius: 14px;
       padding: 16px;
     }
-    .card h2, .card h3 { margin: 0 0 10px; font-size: 16px; }
-    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    .card h2, .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .help { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+    label { display: block; font-size: 13px; color: var(--text); margin: 12px 0 4px; }
     input[type="range"] { width: 100%; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     button {
@@ -57,80 +57,92 @@
       cursor: pointer;
       font-size: 13px;
     }
-    button.active { background: var(--accent); color: #06101c; font-weight: 600; }
-    .kpi { font-size: 28px; font-weight: 700; color: var(--accent); }
+    button.active { background: var(--accent); color: #06101c; font-weight: 700; }
+    .kpi { font-size: 30px; font-weight: 700; color: var(--accent); }
     .kpi.warn { color: var(--warn); }
     .kpi.danger { color: var(--danger); }
     canvas { width: 100%; height: 220px; background: #0d1428; border-radius: 10px; display: block; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
-    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: rgba(56,189,248,0.16); color: #7dd3fc; }
+    .pill {
+      display: inline-block; padding: 2px 10px; border-radius: 999px;
+      font-size: 12px; background: rgba(56,189,248,0.16); color: #7dd3fc;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="banner">
-      <strong>Synthetic Validation Notice (T = 83):</strong> Prototype using NARDL &amp; MVSD V1.0 synthetic validation parameters for ECON408 Assignment 4.2 peer evaluation. Not live market or official policy data.
-    </div>
+    <h1>ข่าวโลกสะเทือนแค่ไหน การส่งออกน้ำมันเป็นไง</h1>
+    <div class="sub">ลองเลื่อนแถบดูเล่นๆ ว่าเวลาข่าวร้ายหรือข่าวดีมา การส่งออกแกว่งแค่ไหน แล้วฟื้นไวไหม</div>
 
-    <h1>OilExport-Hysteresis DSS</h1>
-    <div class="sub">Decision Support System for Asymmetric Geopolitical Risk (GPR+ / GPR−), ECT Equilibrium &amp; Export Capacity Constraints</div>
+    <div class="banner">
+      <strong>บอกก่อน:</strong> อันนี้เป็นตัวเลขสมมติ 83 งวด ทำไว้ส่งอาจารย์ (ECON408) ไม่ใช่ราคาจริงและไม่ใช่คำแนะนำให้ไปซื้อขายตาม
+    </div>
 
     <div class="grid" style="margin-bottom:16px;">
       <div class="card">
-        <h2>Simulation Controls</h2>
-        <label>GPR+ (Geopolitical Escalation Shock): <span id="gprPosVal">1.40</span></label>
+        <h2>1. ลองเลื่อนดู</h2>
+        <p class="help">เลื่อนซ้าย-ขวาแล้วดูเลขกับกราฟเปลี่ยนตาม</p>
+
+        <label>ข่าวร้าย / ตึงเครียดหนักแค่ไหน: <strong id="gprPosVal">1.40</strong></label>
         <input id="gprPos" type="range" min="0" max="3" step="0.05" value="1.40" />
 
-        <label>GPR− (De-escalation / Relief Shock): <span id="gprNegVal">0.60</span></label>
+        <label>ข่าวดี / สถานการณ์คลี่คลายแค่ไหน: <strong id="gprNegVal">0.60</strong></label>
         <input id="gprNeg" type="range" min="0" max="3" step="0.05" value="0.60" />
 
-        <label>ECT Speed of Adjustment (α): <span id="ectVal">-0.22</span></label>
+        <label>ฟื้นตัวกลับเข้าที่ไวแค่ไหน (เลขยิ่งติดลบเยอะ ยิ่งฟื้นไว): <strong id="ectVal">-0.22</strong></label>
         <input id="ect" type="range" min="-0.60" max="-0.05" step="0.01" value="-0.22" />
 
         <div class="row">
-          <button id="modeIdeal" class="active" type="button">Ideal Mode</button>
-          <button id="modeAdverse" type="button">Adverse Mode (OFAC + K_max)</button>
-          <button id="resetBtn" type="button">Reset</button>
+          <button id="modeIdeal" class="active" type="button">วันปกติ</button>
+          <button id="modeAdverse" type="button">โดนแบน + ส่งออกได้จำกัด</button>
+          <button id="resetBtn" type="button">ตั้งค่าเริ่มต้น</button>
         </div>
       </div>
 
       <div class="card">
-        <h2>Venezuela Vulnerability Card (OFAC / K_max)</h2>
+        <h2>2. เวเนซุเอลาตึงแค่ไหน</h2>
         <div class="row" style="margin-top:0;">
-          <span class="pill">Sanctions: OFAC Active</span>
-          <span class="pill">Cap: K_max Binding</span>
+          <span class="pill">โดนแบนอยู่</span>
+          <span class="pill">ส่งออกตันง่าย</span>
         </div>
-        <label>Effective Export Capacity Utilization</label>
+        <label>เร่งเครื่องส่งออกไปแล้วกี่ % ของเพดาน</label>
         <div id="capKpi" class="kpi warn">78.4%</div>
-        <div id="hystGap" style="font-size:14px; color:var(--muted); margin-top:6px;">Hysteresis Gap (|m+| − |m−|): +0.42</div>
-        <div id="vulnNote" style="font-size:13px; margin-top:10px;">
-          Under Adverse Mode, OFAC friction narrows buyer routing while K_max caps rebound speed after shocks subside.
+        <div id="hystGap" style="font-size:14px; color:var(--muted); margin-top:6px;"></div>
+        <div style="font-size:13px; margin-top:10px;">
+          สรุปสั้นๆ: ตอนโดนแบนกับเพดานตัน เวลาข่าวร้ายมาจะจุกแรง แต่พอข่าวดีมากลับไม่ค่อยเด้ง
         </div>
       </div>
     </div>
 
     <div class="grid" style="margin-bottom:16px;">
       <div class="card">
-        <h3>Dynamic Multipliers &amp; Hysteresis Gap</h3>
+        <h3>3. ขาขึ้น vs ขาลง อันไหนแรงกว่า</h3>
+        <p class="help">แท่งสูง = สะเทือนมาก | ผลค้างจากข่าวร้าย = แผลยังไม่หายดี</p>
         <canvas id="multCanvas" width="500" height="220"></canvas>
       </div>
       <div class="card">
-        <h3>ECT Equilibrium Paths (t = 1..24)</h3>
+        <h3>4. กราฟฟื้นตัวใน 24 งวด</h3>
+        <p class="help">เส้นนิ่งเร็ว = กลับมานิ่งได้ไว</p>
         <canvas id="ectCanvas" width="500" height="220"></canvas>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px;">
-      <h3>MVSD V1.0 Scenario Comparison &amp; Policy Guidance</h3>
+    <div class="card">
+      <h3>5. ตารางอ่านไว 3 กรณี (100 = ระดับปกติ)</h3>
       <table>
         <thead>
-          <tr><th>Scenario</th><th>Net Export Index</th><th>Asymmetry Ratio</th><th>Recommended Action</th></tr>
+          <tr>
+            <th>กรณี</th>
+            <th>ระดับส่งออก</th>
+            <th>ขาขึ้นเทียบขาลง</th>
+            <th>ควรทำไง</th>
+          </tr>
         </thead>
         <tbody id="tableBody"></tbody>
       </table>
       <div class="row">
-        <button id="exportCsv" type="button">Export Simulation CSV</button>
+        <button id="exportCsv" type="button">โหลดไฟล์ CSV เก็บไว้ดู</button>
       </div>
     </div>
   </div>
@@ -142,6 +154,12 @@
     const modeIdeal = document.getElementById('modeIdeal');
     const modeAdverse = document.getElementById('modeAdverse');
     let adverse = false;
+
+    const rows = [
+      ['ปกติ (83 งวด)', 'คอยดูเส้นทางเรือกับค่าระวาง'],
+      ['โดนแบนหนักขึ้น', 'อย่าพึ่งฝากไข่ไว้ตะกร้าเดียว ทั้งเกรดน้ำมันและวิธีรับเงิน'],
+      ['ข่าวดีเด้งกลับ', 'รอดูให้นิ่งก่อน ค่อยผูกเรือบรรทุก']
+    ];
 
     function computeState() {
       const p = parseFloat(gprPos.value);
@@ -161,15 +179,17 @@
       const capEl = document.getElementById('capKpi');
       capEl.textContent = capUtil + '%';
       capEl.className = 'kpi ' + (capUtil >= 88 ? 'danger' : capUtil >= 72 ? 'warn' : '');
-      document.getElementById('hystGap').textContent = `Hysteresis Gap (m+ − m−): ${gap >= 0 ? '+' : ''}${gap} | K_max Ceiling: ${kCap}%`;
+      document.getElementById('hystGap').textContent =
+        `ผลค้างจากข่าวร้าย: ${gap >= 0 ? '+' : ''}${gap} | เพดานส่งออกสูงสุด: ${kCap}%`;
 
-      const rows = [
-        ['Baseline (T=83)', (100 + gap * 8).toFixed(1), (mPos / Math.max(0.05, mNeg)).toFixed(2) + 'x', 'Monitor maritime rerouting & freight premia'],
-        ['OFAC Tightening', (100 - (adverse ? 14 : 6) + p * 3).toFixed(1), ((mPos * 1.15) / Math.max(0.05, mNeg)).toFixed(2) + 'x', 'Diversify refinery grades & escrow settlement'],
-        ['Relief / Rebound', (100 + n * 5 - (adverse ? 9 : 2)).toFixed(1), (mPos / Math.max(0.05, mNeg * 1.2)).toFixed(2) + 'x', 'Avoid over-committing spot cargoes before ECT clears']
+      const ratio = (mPos / Math.max(0.05, mNeg)).toFixed(2) + ' เท่า';
+      const vals = [
+        (100 + gap * 8).toFixed(1),
+        (100 - (adverse ? 14 : 6) + p * 3).toFixed(1),
+        (100 + n * 5 - (adverse ? 9 : 2)).toFixed(1)
       ];
-      document.getElementById('tableBody').innerHTML = rows.map(r =>
-        `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`
+      document.getElementById('tableBody').innerHTML = rows.map((r, idx) =>
+        `<tr><td>${r[0]}</td><td>${vals[idx]}</td><td>${ratio}</td><td>${r[1]}</td></tr>`
       ).join('');
 
       drawBars(mPos, mNeg, gap);
@@ -180,19 +200,19 @@
       const c = document.getElementById('multCanvas');
       const ctx = c.getContext('2d');
       ctx.clearRect(0, 0, c.width, c.height);
-      const vals = [
-        { label: 'm+ (GPR+)', v: mPos, color: '#ef4444' },
-        { label: 'm- (GPR-)', v: mNeg, color: '#10b981' },
-        { label: 'Gap', v: Math.max(0, gap), color: '#f59e0b' }
+      const items = [
+        { label: 'ขาขึ้น', v: mPos, color: '#ef4444' },
+        { label: 'ขาลง', v: mNeg, color: '#10b981' },
+        { label: 'ผลค้าง', v: Math.max(0, gap), color: '#f59e0b' }
       ];
-      vals.forEach((item, i) => {
+      items.forEach((item, i) => {
         const x = 60 + i * 145;
         const h = Math.min(150, item.v * 45);
         ctx.fillStyle = item.color;
         ctx.fillRect(x, 180 - h, 70, h);
         ctx.fillStyle = '#e6ecf8';
-        ctx.font = '12px sans-serif';
-        ctx.fillText(item.label, x, 200);
+        ctx.font = '13px sans-serif';
+        ctx.fillText(item.label, x, 202);
         ctx.fillText(item.v.toFixed(2), x + 16, 172 - h);
       });
     }
@@ -217,7 +237,7 @@
 
     modeIdeal.onclick = () => { adverse = false; modeIdeal.classList.add('active'); modeAdverse.classList.remove('active'); computeState(); };
     modeAdverse.onclick = () => { adverse = true; modeAdverse.classList.add('active'); modeIdeal.classList.remove('active'); computeState(); };
-    document.getElementById('resetBtn').onclick = () => { gprPos.value = 1.4; gprNeg.value = 0.6; ect.value = -0.22; modeIdeal.click(); };
+    document.getElementById('resetBtn').onclick = () => { gprPos.value = 1.4; gprNeg.value = 0.6; ect.value = -0.22; adverse = false; modeIdeal.classList.add('active'); modeAdverse.classList.remove('active'); computeState(); };
     document.getElementById('exportCsv').onclick = () => {
       const csv = `gpr_pos,gpr_neg,ect_alpha,adverse_mode\n${gprPos.value},${gprNeg.value},${ect.value},${adverse}\n`;
       const blob = new Blob([csv], { type: 'text/csv' });
