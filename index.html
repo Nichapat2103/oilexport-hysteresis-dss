@@ -51,8 +51,8 @@
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-success { background: var(--success); color: #fff; }
     .btn-dark { background: #334155; color: #fff; }
-    .score-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
-    .score-btn { width: 44px; height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    .score-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
+    .score-btn { width: 42px; height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
     .score-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; margin-bottom: 12px; resize: vertical; }
     table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 12px; }
@@ -145,7 +145,7 @@
     </div>
 
     <div class="card">
-      <h3 style="margin-top:0;">ประเมินระบบ (0–5 คะแนน)</h3>
+      <h3 style="margin-top:0;">ประเมินระบบ (0–10 คะแนน)</h3>
       <p id="feedback-user-text" class="note" style="margin-top:-6px;">ผู้ทดสอบ: กรุณาลงทะเบียนก่อนใช้งาน</p>
 
       <div class="score-row" id="score-row">
@@ -155,6 +155,11 @@
         <button type="button" class="score-btn" data-score="3">3</button>
         <button type="button" class="score-btn" data-score="4">4</button>
         <button type="button" class="score-btn" data-score="5">5</button>
+        <button type="button" class="score-btn" data-score="6">6</button>
+        <button type="button" class="score-btn" data-score="7">7</button>
+        <button type="button" class="score-btn" data-score="8">8</button>
+        <button type="button" class="score-btn" data-score="9">9</button>
+        <button type="button" class="score-btn" data-score="10">10</button>
       </div>
       <p id="selected-score-text" style="font-size:0.9rem;font-weight:600;">คะแนนที่เลือก: ยังไม่ได้เลือก</p>
 
@@ -172,7 +177,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'oilexport_dss_logs_v3';
+      const STORAGE_KEY = 'oilexport_dss_logs_v4';
       let memoryLogs = [];
       let currentUser = null;
       let currentScore = null;
@@ -288,7 +293,7 @@
           <tr>
             <td>${r.name}</td>
             <td>${r.sid}</td>
-            <td><strong>${r.score}/5</strong></td>
+            <td><strong>${r.score}/10</strong></td>
             <td>${r.mode}</td>
             <td>${r.comment || '-'}</td>
             <td>${r.timestamp}</td>
@@ -309,14 +314,14 @@
         btn.addEventListener('click', () => {
           currentScore = Number(btn.dataset.score);
           document.querySelectorAll('.score-btn').forEach(b => b.classList.toggle('active', b === btn));
-          document.getElementById('selected-score-text').textContent = `คะแนนที่เลือก: ${currentScore} / 5`;
+          document.getElementById('selected-score-text').textContent = `คะแนนที่เลือก: ${currentScore} / 10`;
         });
       });
 
       document.getElementById('btn-save').addEventListener('click', () => {
         const status = document.getElementById('save-status');
         if (!currentUser) { status.style.color = '#dc2626'; status.textContent = 'กรุณาลงทะเบียนก่อนบันทึก'; return; }
-        if (currentScore === null) { status.style.color = '#dc2626'; status.textContent = 'กรุณาเลือกคะแนน 0–5 ก่อน'; return; }
+        if (currentScore === null) { status.style.color = '#dc2626'; status.textContent = 'กรุณาเลือกคะแนน 0–10 ก่อน'; return; }
         const logs = readStorage();
         logs.push({
           name: currentUser.name,
@@ -335,7 +340,7 @@
       document.getElementById('btn-export').addEventListener('click', () => {
         const logs = readStorage();
         if (!logs.length) return;
-        const header = ['ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'คะแนน (0-5)', 'โหมดล่าสุด', 'ข้อเสนอแนะ', 'เวลาที่บันทึก'];
+        const header = ['ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'คะแนน (0-10)', 'โหมดล่าสุด', 'ข้อเสนอแนะ', 'เวลาที่บันทึก'];
         const rows = logs.map(r => [r.name, r.sid, r.score, r.mode, r.comment, r.timestamp]
           .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
         const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
