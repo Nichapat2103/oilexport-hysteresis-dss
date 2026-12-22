@@ -59,6 +59,8 @@
     th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
     th { background: #f1f5f9; font-weight: 600; }
     .note { font-size: 0.8rem; color: var(--muted); }
+    .sheet-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .sheet-bar input { flex: 1; min-width: 240px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.88rem; }
   </style>
 </head>
 <body>
@@ -133,7 +135,7 @@
             <button type="button" id="btn-adverse" class="mode-btn adverse">โดนแบน / เพดานตัน</button>
           </div>
         </div>
-        <p class="note">* หมายเหตุ: ข้อมูลในหน้าเว็บนี้เป็นสูตรจำลองเพื่อสาธิตกลไกการปรับตัว ไม่ใช่ตัวเลขพยากรณ์ตลาดจริง</p>
+        <p class="note">* เส้นประสีเทา (Benchmark) คือค่าเริ่มต้นก่อนปรับสไลเดอร์ เพื่อใช้นำสายตาเปรียบเทียบความแตกต่างเวลาปรับค่า</p>
       </div>
 
       <div class="card">
@@ -147,6 +149,11 @@
     <div class="card">
       <h3 style="margin-top:0;">ประเมินระบบ (0–10 คะแนน)</h3>
       <p id="feedback-user-text" class="note" style="margin-top:-6px;">ผู้ทดสอบ: กรุณาลงทะเบียนก่อนใช้งาน</p>
+
+      <div class="sheet-bar">
+        <input id="sheet-url-input" type="url" value="https://script.google.com/macros/s/AKfycbzVj7KwoOUWxikffuAFQW1WF3bHyfMRU8BIB63z3kRmz3rllNViuUOb103AC6rWkRSc/exec" />
+        <button type="button" class="btn btn-dark" id="btn-sync-sheet">ดึงรายชื่อจาก Sheets</button>
+      </div>
 
       <div class="score-row" id="score-row">
         <button type="button" class="score-btn" data-score="0">0</button>
@@ -177,12 +184,54 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'oilexport_dss_logs_v4';
+      const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzVj7KwoOUWxikffuAFQW1WF3bHyfMRU8BIB63z3kRmz3rllNViuUOb103AC6rWkRSc/exec';
+      const STORAGE_KEY = 'oilexport_dss_logs_v6';
+      const URL_KEY = 'oilexport_dss_sheet_url';
+
       let memoryLogs = [];
       let currentUser = null;
       let currentScore = null;
       let isAdverse = false;
       let chartInstance = null;
+
+      function calcSeries(p, n, a, adverse) {
+        const penalty = adverse ? 1.35 : 1.0;
+        const kCap = adverse ? 74 : 96;
+        const mPos = +(p * 0.68 * penalty).toFixed(2);
+        const mNeg = +(n * 0.34 / (adverse ? 1.25 : 1.0)).toFixed(2);
+        const gap = +(mPos - mNeg).toFixed(2);
+        const ratio = mPos / Math.max(0.05, mNeg);
+
+        let yVal = 65 + gap * 10;
+        const series = [];
+        let within1 = null;
+
+        for (let t = 1; t <= 24; t++) {
+          yVal = yVal + a * (yVal - 55);
+          const clamped = +Math.min(kCap, Math.max(20, yVal)).toFixed(2);
+          series.push(clamped);
+          if (within1 === null && Math.abs(clamped - 55) <= 1.0) within1 = t;
+        }
+        return { mPos, mNeg, ratio, within1, series };
+      }
+
+      const BENCHMARK_SERIES = calcSeries(1.40, 0.60, -0.22, false).series;
+
+      function getSheetUrl() {
+        const inputVal = (document.getElementById('sheet-url-input').value || '').trim();
+        if (inputVal) return inputVal;
+        try {
+          return (localStorage.getItem(URL_KEY) || DEFAULT_SHEET_URL).trim();
+        } catch (e) {
+          return DEFAULT_SHEET_URL;
+        }
+      }
+
+      function saveSheetUrl(url) {
+        try {
+          localStorage.setItem(URL_KEY, url.trim());
+        } catch (e) {}
+      }
 
       function readStorage() {
         try {
@@ -234,40 +283,22 @@
         document.getElementById('val-n').textContent = n.toFixed(2);
         document.getElementById('val-a').textContent = a.toFixed(2);
 
-        const penalty = isAdverse ? 1.35 : 1.0;
-        const kCap = isAdverse ? 74 : 96;
-        const mPos = +(p * 0.68 * penalty).toFixed(2);
-        const mNeg = +(n * 0.34 / (isAdverse ? 1.25 : 1.0)).toFixed(2);
-        const gap = +(mPos - mNeg).toFixed(2);
-        const ratio = mPos / Math.max(0.05, mNeg);
+        const res = calcSeries(p, n, a, isAdverse);
+        const labels = Array.from({ length: 24 }, (_, i) => `งวด ${i + 1}`);
+        const baseline = Array(24).fill(55);
 
-        let yVal = 65 + gap * 10;
-        const labels = [];
-        const series = [];
-        const baseline = [];
-        let within1 = null;
-
-        for (let t = 1; t <= 24; t++) {
-          yVal = yVal + a * (yVal - 55);
-          const clamped = +Math.min(kCap, Math.max(20, yVal)).toFixed(2);
-          labels.push(`งวด ${t}`);
-          series.push(clamped);
-          baseline.push(55);
-          if (within1 === null && Math.abs(clamped - 55) <= 1.0) within1 = t;
-        }
-
-        document.getElementById('kpi-pos').textContent = mPos.toFixed(2);
-        document.getElementById('kpi-neg').textContent = mNeg.toFixed(2);
-        document.getElementById('kpi-ratio').textContent = ratio.toFixed(2) + 'x';
-        document.getElementById('kpi-periods').textContent = within1 ? `${within1} งวด` : '> 24 งวด';
-        document.getElementById('kpi-end').textContent = `ปลายงวด 24: ${series[23].toFixed(2)}`;
+        document.getElementById('kpi-pos').textContent = res.mPos.toFixed(2);
+        document.getElementById('kpi-neg').textContent = res.mNeg.toFixed(2);
+        document.getElementById('kpi-ratio').textContent = res.ratio.toFixed(2) + 'x';
+        document.getElementById('kpi-periods').textContent = res.within1 ? `${res.within1} งวด` : '> 24 งวด';
+        document.getElementById('kpi-end').textContent = `ปลายงวด 24: ${res.series[23].toFixed(2)}`;
 
         if (typeof Chart === 'undefined') return;
         if (chartInstance) {
-          chartInstance.data.datasets[0].data = series;
+          chartInstance.data.datasets[0].data = res.series;
           chartInstance.data.datasets[0].borderColor = isAdverse ? '#dc2626' : '#2563eb';
           chartInstance.data.datasets[0].backgroundColor = isAdverse ? 'rgba(220,38,38,0.1)' : 'rgba(37,99,235,0.1)';
-          chartInstance.data.datasets[0].label = isAdverse ? 'เส้นทางฟื้นตัว (โดนแบน)' : 'เส้นทางฟื้นตัว (ปกติ)';
+          chartInstance.data.datasets[0].label = isAdverse ? 'เส้นทางฟื้นตัว (โดนแบน)' : 'เส้นทางฟื้นตัว (ปัจจุบัน)';
           chartInstance.update();
         } else {
           const ctx = document.getElementById('recoveryChart').getContext('2d');
@@ -276,13 +307,49 @@
             data: {
               labels,
               datasets: [
-                { label: 'เส้นทางฟื้นตัว (ปกติ)', data: series, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', borderWidth: 2.5, fill: true, tension: 0.3 },
-                { label: 'ฐานสมดุล (55)', data: baseline, borderColor: '#64748b', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 }
+                {
+                  label: 'เส้นทางฟื้นตัว (ปัจจุบัน)',
+                  data: res.series,
+                  borderColor: '#2563eb',
+                  backgroundColor: 'rgba(37,99,235,0.1)',
+                  borderWidth: 2.5,
+                  fill: true,
+                  tension: 0.3
+                },
+                {
+                  label: 'เส้น Benchmark (ค่าเริ่มต้น)',
+                  data: BENCHMARK_SERIES,
+                  borderColor: '#94a3b8',
+                  borderDash: [6, 4],
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  fill: false,
+                  tension: 0.3
+                },
+                {
+                  label: 'ฐานสมดุล (55)',
+                  data: baseline,
+                  borderColor: '#cbd5e1',
+                  borderDash: [3, 3],
+                  borderWidth: 1.5,
+                  pointRadius: 0,
+                  fill: false
+                }
               ]
             },
-            options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 50, max: 80 } } }
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: { min: 50, max: 85 }
+              }
+            }
           });
         }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
       }
 
       function renderLogTable() {
@@ -291,21 +358,50 @@
         if (!logs.length) { wrap.innerHTML = ''; return; }
         const rows = logs.map(r => `
           <tr>
-            <td>${r.name}</td>
-            <td>${r.sid}</td>
-            <td><strong>${r.score}/10</strong></td>
-            <td>${r.mode}</td>
-            <td>${r.comment || '-'}</td>
-            <td>${r.timestamp}</td>
+            <td>${escapeHtml(r.name)}</td>
+            <td>${escapeHtml(r.sid)}</td>
+            <td><strong>${escapeHtml(r.score)}/10</strong></td>
+            <td>${escapeHtml(r.mode)}</td>
+            <td>${escapeHtml(r.comment || '-')}</td>
+            <td>${escapeHtml(r.timestamp)}</td>
           </tr>
         `).join('');
         wrap.innerHTML = `<table><thead><tr><th>ชื่อ-นามสกุล</th><th>รหัสนักศึกษา</th><th>คะแนน</th><th>โหมดล่าสุด</th><th>ข้อเสนอแนะ</th><th>เวลา</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+
+      async function syncFromSheets() {
+        const url = getSheetUrl();
+        const status = document.getElementById('save-status');
+        if (!url) {
+          status.style.color = '#dc2626';
+          status.textContent = 'กรุณาใส่ Google Apps Script Web App URL ก่อน';
+          return;
+        }
+        saveSheetUrl(url);
+        status.style.color = '#2563eb';
+        status.textContent = 'กำลังดึงรายชื่อผู้ทำแบบประเมินจาก Google Sheets...';
+        try {
+          const res = await fetch(url);
+          const data = await res.json();
+          if (Array.isArray(data.rows)) {
+            writeStorage(data.rows);
+            renderLogTable();
+            status.style.color = '#16a34a';
+            status.textContent = `อัปเดตตารางรวมแล้ว (${data.rows.length} รายการ)`;
+          }
+        } catch (err) {
+          status.style.color = '#dc2626';
+          status.textContent = 'ดึงข้อมูลไม่สำเร็จ (ตรวจสอบสิทธิ์ Web App เป็น Anyone และมี doGet)';
+        }
       }
 
       document.getElementById('intro-form').addEventListener('submit', handleStart);
       document.getElementById('btn-start').addEventListener('click', handleStart);
       document.getElementById('btn-normal').addEventListener('click', () => setMode(false));
       document.getElementById('btn-adverse').addEventListener('click', () => setMode(true));
+      document.getElementById('btn-sync-sheet').addEventListener('click', syncFromSheets);
+      document.getElementById('sheet-url-input').addEventListener('change', e => saveSheetUrl(e.target.value));
+
       ['slider-p', 'slider-n', 'slider-a'].forEach(id => {
         document.getElementById(id).addEventListener('input', updateSim);
       });
@@ -322,19 +418,38 @@
         const status = document.getElementById('save-status');
         if (!currentUser) { status.style.color = '#dc2626'; status.textContent = 'กรุณาลงทะเบียนก่อนบันทึก'; return; }
         if (currentScore === null) { status.style.color = '#dc2626'; status.textContent = 'กรุณาเลือกคะแนน 0–10 ก่อน'; return; }
-        const logs = readStorage();
-        logs.push({
+
+        const entry = {
           name: currentUser.name,
           sid: currentUser.sid,
           score: currentScore,
           mode: isAdverse ? 'โดนแบน/เพดานตัน' : 'ปกติ',
           comment: (document.getElementById('user-comment').value || '').trim(),
           timestamp: new Date().toLocaleString('th-TH')
-        });
+        };
+
+        const logs = readStorage();
+        logs.push(entry);
         writeStorage(logs);
-        status.style.color = '#16a34a';
-        status.textContent = `บันทึกเรียบร้อย (รวม ${logs.length} รายการ)`;
         renderLogTable();
+
+        const sheetUrl = getSheetUrl();
+        status.style.color = '#2563eb';
+        status.textContent = 'กำลังส่งข้อมูลขึ้น Google Sheets...';
+        fetch(sheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(entry)
+        })
+          .then(() => {
+            status.style.color = '#16a34a';
+            status.textContent = `บันทึกและส่งเข้า Google Sheets เรียบร้อย (รวม ${logs.length} รายการ)`;
+          })
+          .catch(() => {
+            status.style.color = '#dc2626';
+            status.textContent = 'ส่งขึ้น Google Sheets ไม่สำเร็จ (แต่บันทึกไว้ในเครื่องนี้แล้ว)';
+          });
       });
 
       document.getElementById('btn-export').addEventListener('click', () => {
@@ -354,7 +469,7 @@
       document.getElementById('btn-clear').addEventListener('click', () => {
         writeStorage([]);
         document.getElementById('save-status').style.color = '#16a34a';
-        document.getElementById('save-status').textContent = 'ล้างประวัติเรียบร้อย';
+        document.getElementById('save-status').textContent = 'ล้างประวัติในเครื่องเรียบร้อย';
         renderLogTable();
       });
 
