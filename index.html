@@ -39,9 +39,6 @@
     .mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .mode-btn.adverse.active { background: var(--danger); border-color: var(--danger); }
     .chart-wrap { position: relative; height: 320px; width: 100%; }
-    .defense-box { background: #f8fafc; border-left: 4px solid var(--primary); padding: 14px 16px; border-radius: 0 8px 8px 0; font-size: 0.9rem; }
-    .defense-box ol { margin: 8px 0 0; padding-left: 20px; }
-    .defense-box li { margin-bottom: 6px; }
     #intro-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
     #intro-overlay.hidden { display: none; }
     .modal-box { background: #fff; padding: 24px; border-radius: 14px; width: 100%; max-width: 420px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25); }
@@ -145,16 +142,6 @@
           <canvas id="recoveryChart"></canvas>
         </div>
       </div>
-    </div>
-
-    <div class="card defense-box">
-      <strong>สรุปสั้นสำหรับตอบปากเปล่า (Assignment 4.1)</strong>
-      <ol>
-        <li><strong>คำถามวิจัย:</strong> ข่าวร้ายกับข่าวดีกระทบการส่งออกน้ำมันเวเนซุเอลาไม่เท่ากันไหม และตอนโดนแบนฟื้นช้ากว่ากี่งวด</li>
-        <li><strong>คำตอบที่ได้:</strong> ข่าวร้ายแรงกว่า <strong>4.75–8.06 เท่า</strong> (ปกติ 0.95 ต่อ 0.20 / โดนแบน 1.29 ต่อ 0.16) ฟื้นใกล้ฐานใช้ <strong>12 งวด</strong> (ปกติ) และ <strong>13 งวด</strong> (โดนแบน)</li>
-        <li><strong>Make sense ไหม:</strong> สมเหตุสมผลเชิงกลไกเพราะระบบส่งออกปรับตัวช้า แต่ย้ำว่าเป็นผลจาก <strong>ชุดจำลอง 83 งวด</strong></li>
-        <li><strong>ใช้วิธีอะไร:</strong> แบบจำลองไม่สมมาตรขาขึ้น–ขาลงและการดึงกลับ (-0.22) แสดงผลผ่านแดชบอร์ด</li>
-      </ol>
     </div>
 
     <div class="card">
