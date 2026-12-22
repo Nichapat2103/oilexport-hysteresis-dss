@@ -3,251 +3,372 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ตัวช่วยดูข่าวกระทบการส่งออกน้ำมัน</title>
+  <title>OilExport-Hysteresis DSS | แบบจำลองผลกระทบไม่สมมาตร</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #131b33;
-      --panel-2: #182240;
-      --text: #e6ecf8;
-      --muted: #a6b7d6;
-      --accent: #38bdf8;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --border: rgba(255,255,255,0.12);
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --border: #e2e8f0;
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.65;
-    }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 20px; }
-    .banner {
-      background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.5);
-      color: #fde68a;
-      padding: 12px 16px;
-      border-radius: 12px;
-      margin-bottom: 18px;
-      font-size: 14px;
-    }
-    h1 { margin: 0 0 4px; font-size: 24px; }
-    .sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
-    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-    }
-    .card h2, .card h3 { margin: 0 0 6px; font-size: 16px; }
-    .help { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
-    label { display: block; font-size: 13px; color: var(--text); margin: 12px 0 4px; }
-    input[type="range"] { width: 100%; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-    button {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 8px 12px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 13px;
-    }
-    button.active { background: var(--accent); color: #06101c; font-weight: 700; }
-    .kpi { font-size: 30px; font-weight: 700; color: var(--accent); }
-    .kpi.warn { color: var(--warn); }
-    .kpi.danger { color: var(--danger); }
-    canvas { width: 100%; height: 220px; background: #0d1428; border-radius: 10px; display: block; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
-    .pill {
-      display: inline-block; padding: 2px 10px; border-radius: 999px;
-      font-size: 12px; background: rgba(56,189,248,0.16); color: #7dd3fc;
-    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Thai', sans-serif; }
+    body { margin: 0; padding: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 2px solid var(--border); }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .user-badge { background: #e0f2fe; color: #0369a1; padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+    .kpi .label { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi .val { font-size: 1.4rem; font-weight: 700; }
+    .kpi .sub { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    .control-group { margin-bottom: 14px; }
+    .control-group label { display: flex; justify-content: space-between; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+    input[type="range"] { width: 100%; cursor: pointer; }
+    .toggle-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .mode-btn { flex: 1; min-width: 140px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+    .mode-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .mode-btn.adverse.active { background: var(--danger); border-color: var(--danger); }
+    .chart-wrap { position: relative; height: 320px; width: 100%; }
+    .defense-box { background: #f8fafc; border-left: 4px solid var(--primary); padding: 14px 16px; border-radius: 0 8px 8px 0; font-size: 0.9rem; }
+    .defense-box ol { margin: 8px 0 0; padding-left: 20px; }
+    .defense-box li { margin-bottom: 6px; }
+    #intro-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 16px; }
+    #intro-overlay.hidden { display: none; }
+    .modal-box { background: #fff; padding: 24px; border-radius: 14px; width: 100%; max-width: 420px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25); }
+    .modal-box h2 { margin: 0 0 6px; font-size: 1.25rem; }
+    .modal-box p { margin: 0 0 16px; font-size: 0.9rem; color: var(--muted); }
+    .field label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; }
+    .field input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 12px; font-size: 0.95rem; }
+    .btn { padding: 10px 18px; border: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-dark { background: #334155; color: #fff; }
+    .score-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+    .score-btn { width: 44px; height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 700; font-size: 1rem; cursor: pointer; }
+    .score-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; margin-bottom: 12px; resize: vertical; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 12px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .note { font-size: 0.8rem; color: var(--muted); }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>ข่าวโลกสะเทือนแค่ไหน การส่งออกน้ำมันเป็นไง</h1>
-    <div class="sub">ลองเลื่อนแถบดูเล่นๆ ว่าเวลาข่าวร้ายหรือข่าวดีมา การส่งออกแกว่งแค่ไหน แล้วฟื้นไวไหม</div>
 
-    <div class="banner">
-      <strong>บอกก่อน:</strong> อันนี้เป็นตัวเลขสมมติ 83 งวด ทำไว้ส่งอาจารย์ (ECON408) ไม่ใช่ราคาจริงและไม่ใช่คำแนะนำให้ไปซื้อขายตาม
+  <div id="intro-overlay">
+    <form class="modal-box" id="intro-form">
+      <h2>OilExport-Hysteresis DSS</h2>
+      <p>กรุณากรอกข้อมูลก่อนเข้าทดลองใช้งานแดชบอร์ด</p>
+      <div class="field">
+        <label for="user-name">ชื่อ-นามสกุล</label>
+        <input id="user-name" type="text" placeholder="เช่น นิชาภัทร จิตรติกรกุล" required />
+      </div>
+      <div class="field">
+        <label for="user-id">รหัสนักศึกษา</label>
+        <input id="user-id" type="text" placeholder="เช่น 67xxxxxxxx" required />
+      </div>
+      <button type="submit" class="btn btn-primary" id="btn-start">ไปต่อ (เริ่มใช้งาน)</button>
+    </form>
+  </div>
+
+  <div class="container">
+    <header>
+      <div>
+        <h1>OilExport-Hysteresis DSS</h1>
+        <p>แดชบอร์ดจำลองผลกระทบไม่สมมาตร (ข่าวร้าย vs ข่าวดี) ต่อการส่งออกน้ำมันเวเนซุเอลา — ข้อมูลจำลอง 83 งวด</p>
+      </div>
+      <div class="user-badge" id="user-badge">ผู้ทดสอบ: ยังไม่ได้ลงทะเบียน</div>
+    </header>
+
+    <div class="grid-4">
+      <div class="kpi">
+        <div class="label">แรงกระแทกข่าวร้าย (m⁺)</div>
+        <div class="val" id="kpi-pos">0.95</div>
+        <div class="sub">หน่วยดัชนีผลกระทบ</div>
+      </div>
+      <div class="kpi">
+        <div class="label">แรงฟื้นตัวข่าวดี (m⁻)</div>
+        <div class="val" id="kpi-neg">0.20</div>
+        <div class="sub">หน่วยดัชนีผลกระทบ</div>
+      </div>
+      <div class="kpi">
+        <div class="label">ข่าวร้ายแรงกว่าข่าวดี</div>
+        <div class="val" id="kpi-ratio" style="color:#dc2626;">4.75x</div>
+        <div class="sub">อัตราส่วน (m⁺ / m⁻)</div>
+      </div>
+      <div class="kpi">
+        <div class="label">ระยะฟื้นกลับใกล้ฐาน (±1)</div>
+        <div class="val" id="kpi-periods">12 งวด</div>
+        <div class="sub" id="kpi-end">ปลายงวด 24: 55.05</div>
+      </div>
     </div>
 
-    <div class="grid" style="margin-bottom:16px;">
+    <div class="grid-2">
       <div class="card">
-        <h2>1. ลองเลื่อนดู</h2>
-        <p class="help">เลื่อนซ้าย-ขวาแล้วดูเลขกับกราฟเปลี่ยนตาม</p>
-
-        <label>ข่าวร้าย / ตึงเครียดหนักแค่ไหน: <strong id="gprPosVal">1.40</strong></label>
-        <input id="gprPos" type="range" min="0" max="3" step="0.05" value="1.40" />
-
-        <label>ข่าวดี / สถานการณ์คลี่คลายแค่ไหน: <strong id="gprNegVal">0.60</strong></label>
-        <input id="gprNeg" type="range" min="0" max="3" step="0.05" value="0.60" />
-
-        <label>ฟื้นตัวกลับเข้าที่ไวแค่ไหน (เลขยิ่งติดลบเยอะ ยิ่งฟื้นไว): <strong id="ectVal">-0.22</strong></label>
-        <input id="ect" type="range" min="-0.60" max="-0.05" step="0.01" value="-0.22" />
-
-        <div class="row">
-          <button id="modeIdeal" class="active" type="button">วันปกติ</button>
-          <button id="modeAdverse" type="button">โดนแบน + ส่งออกได้จำกัด</button>
-          <button id="resetBtn" type="button">ตั้งค่าเริ่มต้น</button>
+        <h3 style="margin-top:0;">ตั้งค่าการจำลอง</h3>
+        <div class="control-group">
+          <label><span>ความแรงข่าวร้าย (Shock+)</span> <span id="val-p">1.40</span></label>
+          <input id="slider-p" type="range" min="0.40" max="2.50" step="0.05" value="1.40" />
         </div>
+        <div class="control-group">
+          <label><span>ความแรงข่าวดี (Shock-)</span> <span id="val-n">0.60</span></label>
+          <input id="slider-n" type="range" min="0.20" max="1.50" step="0.05" value="0.60" />
+        </div>
+        <div class="control-group">
+          <label><span>ค่าดึงกลับสู่สมดุล (ECT)</span> <span id="val-a">-0.22</span></label>
+          <input id="slider-a" type="range" min="-0.45" max="-0.08" step="0.01" value="-0.22" />
+        </div>
+        <div class="control-group">
+          <label><span>สถานการณ์ (โหมด)</span></label>
+          <div class="toggle-row">
+            <button type="button" id="btn-normal" class="mode-btn active">โหมดปกติ</button>
+            <button type="button" id="btn-adverse" class="mode-btn adverse">โดนแบน / เพดานตัน</button>
+          </div>
+        </div>
+        <p class="note">* หมายเหตุ: ข้อมูลในหน้าเว็บนี้เป็นสูตรจำลองเพื่อสาธิตกลไกการปรับตัว ไม่ใช่ตัวเลขพยากรณ์ตลาดจริง</p>
       </div>
 
       <div class="card">
-        <h2>2. เวเนซุเอลาตึงแค่ไหน</h2>
-        <div class="row" style="margin-top:0;">
-          <span class="pill">โดนแบนอยู่</span>
-          <span class="pill">ส่งออกตันง่าย</span>
-        </div>
-        <label>เร่งเครื่องส่งออกไปแล้วกี่ % ของเพดาน</label>
-        <div id="capKpi" class="kpi warn">78.4%</div>
-        <div id="hystGap" style="font-size:14px; color:var(--muted); margin-top:6px;"></div>
-        <div style="font-size:13px; margin-top:10px;">
-          สรุปสั้นๆ: ตอนโดนแบนกับเพดานตัน เวลาข่าวร้ายมาจะจุกแรง แต่พอข่าวดีมากลับไม่ค่อยเด้ง
+        <h3 style="margin-top:0;">เส้นทางการฟื้นตัวเข้าสู่ฐาน (24 งวด)</h3>
+        <div class="chart-wrap">
+          <canvas id="recoveryChart"></canvas>
         </div>
       </div>
     </div>
 
-    <div class="grid" style="margin-bottom:16px;">
-      <div class="card">
-        <h3>3. ขาขึ้น vs ขาลง อันไหนแรงกว่า</h3>
-        <p class="help">แท่งสูง = สะเทือนมาก | ผลค้างจากข่าวร้าย = แผลยังไม่หายดี</p>
-        <canvas id="multCanvas" width="500" height="220"></canvas>
-      </div>
-      <div class="card">
-        <h3>4. กราฟฟื้นตัวใน 24 งวด</h3>
-        <p class="help">เส้นนิ่งเร็ว = กลับมานิ่งได้ไว</p>
-        <canvas id="ectCanvas" width="500" height="220"></canvas>
-      </div>
+    <div class="card defense-box">
+      <strong>สรุปสั้นสำหรับตอบปากเปล่า (Assignment 4.1)</strong>
+      <ol>
+        <li><strong>คำถามวิจัย:</strong> ข่าวร้ายกับข่าวดีกระทบการส่งออกน้ำมันเวเนซุเอลาไม่เท่ากันไหม และตอนโดนแบนฟื้นช้ากว่ากี่งวด</li>
+        <li><strong>คำตอบที่ได้:</strong> ข่าวร้ายแรงกว่า <strong>4.75–8.06 เท่า</strong> (ปกติ 0.95 ต่อ 0.20 / โดนแบน 1.29 ต่อ 0.16) ฟื้นใกล้ฐานใช้ <strong>12 งวด</strong> (ปกติ) และ <strong>13 งวด</strong> (โดนแบน)</li>
+        <li><strong>Make sense ไหม:</strong> สมเหตุสมผลเชิงกลไกเพราะระบบส่งออกปรับตัวช้า แต่ย้ำว่าเป็นผลจาก <strong>ชุดจำลอง 83 งวด</strong></li>
+        <li><strong>ใช้วิธีอะไร:</strong> แบบจำลองไม่สมมาตรขาขึ้น–ขาลงและการดึงกลับ (-0.22) แสดงผลผ่านแดชบอร์ด</li>
+      </ol>
     </div>
 
     <div class="card">
-      <h3>5. ตารางอ่านไว 3 กรณี (100 = ระดับปกติ)</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>กรณี</th>
-            <th>ระดับส่งออก</th>
-            <th>ขาขึ้นเทียบขาลง</th>
-            <th>ควรทำไง</th>
-          </tr>
-        </thead>
-        <tbody id="tableBody"></tbody>
-      </table>
-      <div class="row">
-        <button id="exportCsv" type="button">โหลดไฟล์ CSV เก็บไว้ดู</button>
+      <h3 style="margin-top:0;">ประเมินระบบ (0–5 คะแนน)</h3>
+      <p id="feedback-user-text" class="note" style="margin-top:-6px;">ผู้ทดสอบ: กรุณาลงทะเบียนก่อนใช้งาน</p>
+
+      <div class="score-row" id="score-row">
+        <button type="button" class="score-btn" data-score="0">0</button>
+        <button type="button" class="score-btn" data-score="1">1</button>
+        <button type="button" class="score-btn" data-score="2">2</button>
+        <button type="button" class="score-btn" data-score="3">3</button>
+        <button type="button" class="score-btn" data-score="4">4</button>
+        <button type="button" class="score-btn" data-score="5">5</button>
       </div>
+      <p id="selected-score-text" style="font-size:0.9rem;font-weight:600;">คะแนนที่เลือก: ยังไม่ได้เลือก</p>
+
+      <textarea id="user-comment" rows="2" placeholder="ข้อเสนอแนะเพิ่มเติม (ถ้ามี)"></textarea>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-success" id="btn-save">บันทึกคะแนน</button>
+        <button type="button" class="btn btn-dark" id="btn-export">ดาวน์โหลดผลรวม (CSV)</button>
+        <button type="button" class="btn" style="background:#e2e8f0;color:#0f172a;" id="btn-clear">ล้างประวัติในเครื่อง</button>
+      </div>
+      <p id="save-status" style="color:var(--success);font-size:0.9rem;margin-top:8px;"></p>
+      <div id="log-table-wrap" style="overflow-x:auto;"></div>
     </div>
   </div>
 
   <script>
-    const gprPos = document.getElementById('gprPos');
-    const gprNeg = document.getElementById('gprNeg');
-    const ect = document.getElementById('ect');
-    const modeIdeal = document.getElementById('modeIdeal');
-    const modeAdverse = document.getElementById('modeAdverse');
-    let adverse = false;
+    (function () {
+      const STORAGE_KEY = 'oilexport_dss_logs_v3';
+      let memoryLogs = [];
+      let currentUser = null;
+      let currentScore = null;
+      let isAdverse = false;
+      let chartInstance = null;
 
-    const rows = [
-      ['ปกติ (83 งวด)', 'คอยดูเส้นทางเรือกับค่าระวาง'],
-      ['โดนแบนหนักขึ้น', 'อย่าพึ่งฝากไข่ไว้ตะกร้าเดียว ทั้งเกรดน้ำมันและวิธีรับเงิน'],
-      ['ข่าวดีเด้งกลับ', 'รอดูให้นิ่งก่อน ค่อยผูกเรือบรรทุก']
-    ];
-
-    function computeState() {
-      const p = parseFloat(gprPos.value);
-      const n = parseFloat(gprNeg.value);
-      const a = parseFloat(ect.value);
-      const penalty = adverse ? 1.35 : 1.0;
-      const kCap = adverse ? 74 : 96;
-      const mPos = +(p * 0.68 * penalty).toFixed(2);
-      const mNeg = +(n * 0.34 / (adverse ? 1.25 : 1.0)).toFixed(2);
-      const gap = +(mPos - mNeg).toFixed(2);
-      const capUtil = Math.min(100, Math.max(25, +(52 + p * 16 - n * 6 + (adverse ? 12 : 0)).toFixed(1)));
-
-      document.getElementById('gprPosVal').textContent = p.toFixed(2);
-      document.getElementById('gprNegVal').textContent = n.toFixed(2);
-      document.getElementById('ectVal').textContent = a.toFixed(2);
-
-      const capEl = document.getElementById('capKpi');
-      capEl.textContent = capUtil + '%';
-      capEl.className = 'kpi ' + (capUtil >= 88 ? 'danger' : capUtil >= 72 ? 'warn' : '');
-      document.getElementById('hystGap').textContent =
-        `ผลค้างจากข่าวร้าย: ${gap >= 0 ? '+' : ''}${gap} | เพดานส่งออกสูงสุด: ${kCap}%`;
-
-      const ratio = (mPos / Math.max(0.05, mNeg)).toFixed(2) + ' เท่า';
-      const vals = [
-        (100 + gap * 8).toFixed(1),
-        (100 - (adverse ? 14 : 6) + p * 3).toFixed(1),
-        (100 + n * 5 - (adverse ? 9 : 2)).toFixed(1)
-      ];
-      document.getElementById('tableBody').innerHTML = rows.map((r, idx) =>
-        `<tr><td>${r[0]}</td><td>${vals[idx]}</td><td>${ratio}</td><td>${r[1]}</td></tr>`
-      ).join('');
-
-      drawBars(mPos, mNeg, gap);
-      drawEct(a, gap, kCap);
-    }
-
-    function drawBars(mPos, mNeg, gap) {
-      const c = document.getElementById('multCanvas');
-      const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, c.width, c.height);
-      const items = [
-        { label: 'ขาขึ้น', v: mPos, color: '#ef4444' },
-        { label: 'ขาลง', v: mNeg, color: '#10b981' },
-        { label: 'ผลค้าง', v: Math.max(0, gap), color: '#f59e0b' }
-      ];
-      items.forEach((item, i) => {
-        const x = 60 + i * 145;
-        const h = Math.min(150, item.v * 45);
-        ctx.fillStyle = item.color;
-        ctx.fillRect(x, 180 - h, 70, h);
-        ctx.fillStyle = '#e6ecf8';
-        ctx.font = '13px sans-serif';
-        ctx.fillText(item.label, x, 202);
-        ctx.fillText(item.v.toFixed(2), x + 16, 172 - h);
-      });
-    }
-
-    function drawEct(alpha, gap, kCap) {
-      const c = document.getElementById('ectCanvas');
-      const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      let yVal = 65 + gap * 10;
-      for (let t = 0; t < 24; t++) {
-        yVal = yVal + alpha * (yVal - 55);
-        const clamped = Math.min(kCap, Math.max(20, yVal));
-        const x = 35 + (t / 23) * 440;
-        const y = 195 - ((clamped - 20) / 90) * 165;
-        if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      function readStorage() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        } catch (e) {
+          return memoryLogs;
+        }
       }
-      ctx.stroke();
-    }
 
-    modeIdeal.onclick = () => { adverse = false; modeIdeal.classList.add('active'); modeAdverse.classList.remove('active'); computeState(); };
-    modeAdverse.onclick = () => { adverse = true; modeAdverse.classList.add('active'); modeIdeal.classList.remove('active'); computeState(); };
-    document.getElementById('resetBtn').onclick = () => { gprPos.value = 1.4; gprNeg.value = 0.6; ect.value = -0.22; adverse = false; modeIdeal.classList.add('active'); modeAdverse.classList.remove('active'); computeState(); };
-    document.getElementById('exportCsv').onclick = () => {
-      const csv = `gpr_pos,gpr_neg,ect_alpha,adverse_mode\n${gprPos.value},${gprNeg.value},${ect.value},${adverse}\n`;
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'oilexport_hysteresis_sim.csv';
-      a.click();
-    };
-    [gprPos, gprNeg, ect].forEach(el => el.addEventListener('input', computeState));
-    computeState();
+      function writeStorage(logs) {
+        memoryLogs = logs;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+        } catch (e) {}
+      }
+
+      function hideOverlay() {
+        const overlay = document.getElementById('intro-overlay');
+        if (overlay) {
+          overlay.classList.add('hidden');
+          overlay.style.display = 'none';
+        }
+      }
+
+      function handleStart(e) {
+        if (e) e.preventDefault();
+        const name = (document.getElementById('user-name').value || '').trim();
+        const sid = (document.getElementById('user-id').value || '').trim();
+        if (!name || !sid) return;
+        currentUser = { name, sid };
+        document.getElementById('user-badge').textContent = `ผู้ทดสอบ: ${name} (${sid})`;
+        document.getElementById('feedback-user-text').textContent = `ผู้ทดสอบ: ${name} (${sid})`;
+        hideOverlay();
+      }
+
+      function setMode(adverse) {
+        isAdverse = adverse;
+        document.getElementById('btn-normal').classList.toggle('active', !adverse);
+        document.getElementById('btn-adverse').classList.toggle('active', adverse);
+        updateSim();
+      }
+
+      function updateSim() {
+        const p = parseFloat(document.getElementById('slider-p').value);
+        const n = parseFloat(document.getElementById('slider-n').value);
+        const a = parseFloat(document.getElementById('slider-a').value);
+
+        document.getElementById('val-p').textContent = p.toFixed(2);
+        document.getElementById('val-n').textContent = n.toFixed(2);
+        document.getElementById('val-a').textContent = a.toFixed(2);
+
+        const penalty = isAdverse ? 1.35 : 1.0;
+        const kCap = isAdverse ? 74 : 96;
+        const mPos = +(p * 0.68 * penalty).toFixed(2);
+        const mNeg = +(n * 0.34 / (isAdverse ? 1.25 : 1.0)).toFixed(2);
+        const gap = +(mPos - mNeg).toFixed(2);
+        const ratio = mPos / Math.max(0.05, mNeg);
+
+        let yVal = 65 + gap * 10;
+        const labels = [];
+        const series = [];
+        const baseline = [];
+        let within1 = null;
+
+        for (let t = 1; t <= 24; t++) {
+          yVal = yVal + a * (yVal - 55);
+          const clamped = +Math.min(kCap, Math.max(20, yVal)).toFixed(2);
+          labels.push(`งวด ${t}`);
+          series.push(clamped);
+          baseline.push(55);
+          if (within1 === null && Math.abs(clamped - 55) <= 1.0) within1 = t;
+        }
+
+        document.getElementById('kpi-pos').textContent = mPos.toFixed(2);
+        document.getElementById('kpi-neg').textContent = mNeg.toFixed(2);
+        document.getElementById('kpi-ratio').textContent = ratio.toFixed(2) + 'x';
+        document.getElementById('kpi-periods').textContent = within1 ? `${within1} งวด` : '> 24 งวด';
+        document.getElementById('kpi-end').textContent = `ปลายงวด 24: ${series[23].toFixed(2)}`;
+
+        if (typeof Chart === 'undefined') return;
+        if (chartInstance) {
+          chartInstance.data.datasets[0].data = series;
+          chartInstance.data.datasets[0].borderColor = isAdverse ? '#dc2626' : '#2563eb';
+          chartInstance.data.datasets[0].backgroundColor = isAdverse ? 'rgba(220,38,38,0.1)' : 'rgba(37,99,235,0.1)';
+          chartInstance.data.datasets[0].label = isAdverse ? 'เส้นทางฟื้นตัว (โดนแบน)' : 'เส้นทางฟื้นตัว (ปกติ)';
+          chartInstance.update();
+        } else {
+          const ctx = document.getElementById('recoveryChart').getContext('2d');
+          chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [
+                { label: 'เส้นทางฟื้นตัว (ปกติ)', data: series, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.1)', borderWidth: 2.5, fill: true, tension: 0.3 },
+                { label: 'ฐานสมดุล (55)', data: baseline, borderColor: '#64748b', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0 }
+              ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 50, max: 80 } } }
+          });
+        }
+      }
+
+      function renderLogTable() {
+        const logs = readStorage();
+        const wrap = document.getElementById('log-table-wrap');
+        if (!logs.length) { wrap.innerHTML = ''; return; }
+        const rows = logs.map(r => `
+          <tr>
+            <td>${r.name}</td>
+            <td>${r.sid}</td>
+            <td><strong>${r.score}/5</strong></td>
+            <td>${r.mode}</td>
+            <td>${r.comment || '-'}</td>
+            <td>${r.timestamp}</td>
+          </tr>
+        `).join('');
+        wrap.innerHTML = `<table><thead><tr><th>ชื่อ-นามสกุล</th><th>รหัสนักศึกษา</th><th>คะแนน</th><th>โหมดล่าสุด</th><th>ข้อเสนอแนะ</th><th>เวลา</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+
+      document.getElementById('intro-form').addEventListener('submit', handleStart);
+      document.getElementById('btn-start').addEventListener('click', handleStart);
+      document.getElementById('btn-normal').addEventListener('click', () => setMode(false));
+      document.getElementById('btn-adverse').addEventListener('click', () => setMode(true));
+      ['slider-p', 'slider-n', 'slider-a'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateSim);
+      });
+
+      document.querySelectorAll('.score-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentScore = Number(btn.dataset.score);
+          document.querySelectorAll('.score-btn').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('selected-score-text').textContent = `คะแนนที่เลือก: ${currentScore} / 5`;
+        });
+      });
+
+      document.getElementById('btn-save').addEventListener('click', () => {
+        const status = document.getElementById('save-status');
+        if (!currentUser) { status.style.color = '#dc2626'; status.textContent = 'กรุณาลงทะเบียนก่อนบันทึก'; return; }
+        if (currentScore === null) { status.style.color = '#dc2626'; status.textContent = 'กรุณาเลือกคะแนน 0–5 ก่อน'; return; }
+        const logs = readStorage();
+        logs.push({
+          name: currentUser.name,
+          sid: currentUser.sid,
+          score: currentScore,
+          mode: isAdverse ? 'โดนแบน/เพดานตัน' : 'ปกติ',
+          comment: (document.getElementById('user-comment').value || '').trim(),
+          timestamp: new Date().toLocaleString('th-TH')
+        });
+        writeStorage(logs);
+        status.style.color = '#16a34a';
+        status.textContent = `บันทึกเรียบร้อย (รวม ${logs.length} รายการ)`;
+        renderLogTable();
+      });
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const logs = readStorage();
+        if (!logs.length) return;
+        const header = ['ชื่อ-นามสกุล', 'รหัสนักศึกษา', 'คะแนน (0-5)', 'โหมดล่าสุด', 'ข้อเสนอแนะ', 'เวลาที่บันทึก'];
+        const rows = logs.map(r => [r.name, r.sid, r.score, r.mode, r.comment, r.timestamp]
+          .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+        const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'oilexport_dss_feedback.csv';
+        a.click();
+      });
+
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        writeStorage([]);
+        document.getElementById('save-status').style.color = '#16a34a';
+        document.getElementById('save-status').textContent = 'ล้างประวัติเรียบร้อย';
+        renderLogTable();
+      });
+
+      updateSim();
+      renderLogTable();
+    })();
   </script>
 </body>
 </html>
