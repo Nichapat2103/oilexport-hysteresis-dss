@@ -51,6 +51,8 @@
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-success { background: var(--success); color: #fff; }
     .btn-dark { background: #334155; color: #fff; }
+    .btn-outline { background: #f8fafc; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-outline:hover { background: #e2e8f0; }
     .score-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
     .score-btn { width: 42px; height: 42px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
     .score-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
@@ -135,7 +137,10 @@
             <button type="button" id="btn-adverse" class="mode-btn adverse">โดนแบน / เพดานตัน</button>
           </div>
         </div>
-        <p class="note">* เส้นประสีเทา (Benchmark) คือค่าเริ่มต้นก่อนปรับสไลเดอร์ เพื่อใช้นำสายตาเปรียบเทียบความแตกต่างเวลาปรับค่า</p>
+        <div style="margin-top:12px;">
+          <button type="button" id="btn-reset-benchmark" class="btn btn-outline" style="width:100%;">กลับไปเป็นเส้น Benchmark</button>
+        </div>
+        <p class="note" style="margin-top:10px;">* เส้นประสีเทา (Benchmark) คือค่าเริ่มต้นก่อนปรับสไลเดอร์ เพื่อใช้นำสายตาเปรียบเทียบความแตกต่างเวลาปรับค่า</p>
       </div>
 
       <div class="card">
@@ -175,7 +180,6 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn btn-success" id="btn-save">บันทึกคะแนน</button>
         <button type="button" class="btn btn-dark" id="btn-export">ดาวน์โหลดผลรวม (CSV)</button>
-        <button type="button" class="btn" style="background:#e2e8f0;color:#0f172a;" id="btn-clear">ล้างประวัติในเครื่อง</button>
       </div>
       <p id="save-status" style="color:var(--success);font-size:0.9rem;margin-top:8px;"></p>
       <div id="log-table-wrap" style="overflow-x:auto;"></div>
@@ -187,6 +191,7 @@
       const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbzVj7KwoOUWxikffuAFQW1WF3bHyfMRU8BIB63z3kRmz3rllNViuUOb103AC6rWkRSc/exec';
       const STORAGE_KEY = 'oilexport_dss_logs_v6';
       const URL_KEY = 'oilexport_dss_sheet_url';
+      const BENCHMARK_PARAMS = { p: 1.40, n: 0.60, a: -0.22, adverse: false };
 
       let memoryLogs = [];
       let currentUser = null;
@@ -215,7 +220,12 @@
         return { mPos, mNeg, ratio, within1, series };
       }
 
-      const BENCHMARK_SERIES = calcSeries(1.40, 0.60, -0.22, false).series;
+      const BENCHMARK_SERIES = calcSeries(
+        BENCHMARK_PARAMS.p,
+        BENCHMARK_PARAMS.n,
+        BENCHMARK_PARAMS.a,
+        BENCHMARK_PARAMS.adverse
+      ).series;
 
       function getSheetUrl() {
         const inputVal = (document.getElementById('sheet-url-input').value || '').trim();
@@ -272,6 +282,13 @@
         document.getElementById('btn-normal').classList.toggle('active', !adverse);
         document.getElementById('btn-adverse').classList.toggle('active', adverse);
         updateSim();
+      }
+
+      function resetToBenchmark() {
+        document.getElementById('slider-p').value = BENCHMARK_PARAMS.p.toFixed(2);
+        document.getElementById('slider-n').value = BENCHMARK_PARAMS.n.toFixed(2);
+        document.getElementById('slider-a').value = BENCHMARK_PARAMS.a.toFixed(2);
+        setMode(BENCHMARK_PARAMS.adverse);
       }
 
       function updateSim() {
@@ -399,6 +416,7 @@
       document.getElementById('btn-start').addEventListener('click', handleStart);
       document.getElementById('btn-normal').addEventListener('click', () => setMode(false));
       document.getElementById('btn-adverse').addEventListener('click', () => setMode(true));
+      document.getElementById('btn-reset-benchmark').addEventListener('click', resetToBenchmark);
       document.getElementById('btn-sync-sheet').addEventListener('click', syncFromSheets);
       document.getElementById('sheet-url-input').addEventListener('change', e => saveSheetUrl(e.target.value));
 
@@ -464,13 +482,6 @@
         a.href = URL.createObjectURL(blob);
         a.download = 'oilexport_dss_feedback.csv';
         a.click();
-      });
-
-      document.getElementById('btn-clear').addEventListener('click', () => {
-        writeStorage([]);
-        document.getElementById('save-status').style.color = '#16a34a';
-        document.getElementById('save-status').textContent = 'ล้างประวัติในเครื่องเรียบร้อย';
-        renderLogTable();
       });
 
       updateSim();
